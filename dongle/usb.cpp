@@ -44,12 +44,39 @@ UsbDevice::UsbDevice(
         throw UsbException("Error resetting device", error);
     }
 
+#ifdef __ANDROID__
+    int configuration;
+    error = libusb_get_configuration(handle, &configuration);
+    if (error)
+    {
+        throw UsbException("Error reading configuration", error);
+    }
+
+    if (configuration != 1)
+    {
+        error = libusb_set_configuration(handle, 1);
+        if (error)
+        {
+            throw UsbException("Error setting configuration", error);
+        }
+    }
+
+    // The Android kernel binds mt76x2u to the Xbox receiver at plug-in.
+    // Ask libusb to hand just this interface from that driver to usbfs.
+    error = libusb_set_auto_detach_kernel_driver(handle, 1);
+    if (error)
+    {
+        throw UsbException("Error enabling kernel driver handoff", error);
+    }
+
+#else
     error = libusb_set_configuration(handle, 1);
 
     if (error)
     {
         throw UsbException("Error setting configuration", error);
     }
+#endif
 
     error = libusb_claim_interface(handle, 0);
 
