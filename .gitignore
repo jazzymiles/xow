@@ -5,3 +5,4 @@ xow
 *.d
 *.o
 .vscode/*
+/android/out/
