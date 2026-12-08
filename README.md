@@ -1,5 +1,18 @@
 # Xbox Wireless Adapter on Android TV
 
+**[Download the prebuilt xow driver and ADB installer (v1.0.0)](https://github.com/jazzymiles/xow/releases/download/v1.0.0/xow-android-tv-x86_64-v1.0.0.tar.gz)** · [Release notes](https://github.com/jazzymiles/xow/releases/tag/v1.0.0)
+
+The archive is ready to install on a rooted Android TV x86_64 box with KernelSU and a supported BlissOS boot layout. On macOS or Linux, extract the archive and open a terminal in the extracted folder. Save the Microsoft receiver firmware as `android/out/xow_dongle.bin`. [Firmware download and extraction](android/README.md#get-the-receiver-firmware)
+
+Set `TV` to your device’s serial from `adb devices -l`. The command installs the driver over root ADB and reboots the TV on success.
+
+```sh
+TV='YOUR_ADB_SERIAL'
+sh android/install.sh "$TV" android/out/xow_dongle.bin && adb -s "$TV" reboot
+```
+
+## How the Android TV fix works
+
 This update to xow lets a paired Xbox One controller reconnect after reboot with the Microsoft USB receiver (`045e:02e6`) left in the Android TV box.
 
 **What went wrong.** During boot, the kernel matched the receiver to the `mt76x2u` Wi-Fi driver. The adapter appeared as `wlan1` and had already loaded Wi-Fi firmware by the time xow started. An earlier startup script could also disconnect a working controller by unbinding its USB interface every five seconds.
