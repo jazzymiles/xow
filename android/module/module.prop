@@ -1,0 +1,6 @@
+id=tv_xbox_wireless
+name=Xbox Wireless Adapter for Android TV
+version=1.0
+versionCode=1
+author=Local
+description=Connect Xbox controllers through the Microsoft 045e:02e6 USB wireless adapter.
