@@ -14,6 +14,8 @@ An Android NDK build of xow and a KernelSU module for the original Microsoft Xbo
 
 On the test box Android registered the gamepad about 14 seconds after an ordinary reboot. The USB receiver stayed in the same port. Button presses and releases, stick movement and trigger events were observed with `getevent`. The steps below target this boot layout. Compatibility with other Android firmware, ARM boxes and the slim receiver is unverified.
 
+For the prebuilt driver, extract the release archive and go straight to [Install on the TV](#install-on-the-tv). [Download v1.0.1](https://github.com/jazzymiles/xow/releases/download/v1.0.1/xow-android-tv-x86_64-v1.0.1.tar.gz)
+
 ## Build on macOS or Linux x86_64
 
 Install Git, the Android NDK r28c and Android SDK Platform-Tools. On macOS, the NDK uses its `darwin-x86_64` toolchain directory even on Apple Silicon. Set `ANDROID_NDK_HOME` to the NDK installation. Run these commands on the build computer.
@@ -31,34 +33,27 @@ The output is `android/out/xow`. The script pins libusb to commit `15a7ebb4d426c
 
 ## Get the receiver firmware
 
-The receiver runs Microsoft's `FW_ACC_00U.bin`. Obtain it from the official Windows Update driver package. The package is subject to Microsoft's terms. [Microsoft Terms of Use](https://www.microsoft.com/en-us/legal/terms-of-use)
+The installer looks for `android/out/xow_dongle.bin` on the computer. If the file is missing, it uses `curl` to download the official Microsoft Windows Update driver package and extracts `FW_ACC_00U.bin` using `bsdtar` or `cabextract`. macOS includes `bsdtar`. On Linux, install one of these extractors before the first download. [Microsoft driver package](https://catalog.s.download.windowsupdate.com/c/msdownload/update/driver/drvs/2017/07/1cd6a87c-623f-4407-a52d-c31be49e925c_e19f60808bdcbfbd3c3df6be3e71ffc52e43261e.cab) · [Microsoft Terms of Use](https://www.microsoft.com/en-us/legal/terms-of-use)
 
-```sh
-curl -fL 'https://catalog.s.download.windowsupdate.com/c/msdownload/update/driver/drvs/2017/07/1cd6a87c-623f-4407-a52d-c31be49e925c_e19f60808bdcbfbd3c3df6be3e71ffc52e43261e.cab' -o android/out/driver.cab
-bsdtar -xOf android/out/driver.cab FW_ACC_00U.bin > android/out/xow_dongle.bin
-```
-
-macOS provides `bsdtar`. On Linux, install the libarchive tools or use `cabextract -p -F FW_ACC_00U.bin android/out/driver.cab > android/out/xow_dongle.bin`. The installer verifies the firmware SHA-256, `48084d9fa53b9bb04358f3bb127b7495dc8f7bb0b3ca1437bd24ef2b6eabdf66`. Keep this proprietary file in the local build directory.
+The installer checks the extracted firmware against SHA-256 `48084d9fa53b9bb04358f3bb127b7495dc8f7bb0b3ca1437bd24ef2b6eabdf66` before caching it. Later installs verify and reuse that copy offline. To use your own copy, pass its path after the serial, for example `sh android/install.sh --reboot SERIAL /path/to/xow_dongle.bin`.
 
 ## Install on the TV
 
-The target needs an authorized root ADB shell, KernelSU with its BusyBox, and `/dev/uinput`. The installer checks the root-install ext4 layout and inspects the active gzip/cpio initrd for the early-script hook. If starting with a fresh installation, leave the receiver unplugged until the first reboot completes.
+The target needs an authorized root ADB shell, KernelSU with its BusyBox, and `/dev/uinput`. The installer checks the root-install ext4 layout and inspects the active gzip/cpio initrd for the early-script hook. For the first installation, leave the receiver unplugged until the TV reboots.
+
+Connect the TV to ADB on the computer. For wireless debugging with a known endpoint, run `adb connect HOST:PORT` first. From the extracted release directory (or your compiled checkout), run:
 
 ```sh
-adb devices -l
-TV='replace-with-the-serial-from-adb-devices'
-adb -s "$TV" shell id -u
-sh android/install.sh "$TV" android/out/xow_dongle.bin
-adb -s "$TV" reboot
+sh android/install.sh --reboot
 ```
 
-For network ADB, run `adb connect HOST:PORT` first. The `id -u` check should print `0`. On a userdebug build, enable root debugging, run `adb -s "$TV" root` and reconnect. Wait for the home screen after reboot, then plug in the receiver and turn on the gamepad. For a new pairing use the pair button on the receiver and the pair button on the controller.
+With multiple devices, append the TV's serial from `adb devices -l`, for example `sh android/install.sh --reboot SERIAL`. Omit `--reboot` to restart the TV yourself. On a userdebug build, you can enable root debugging, run `adb -s SERIAL root` and reconnect. After the home screen appears, plug in the receiver and turn on the gamepad. For a new pairing use the pair button on both devices.
 
 If the receiver was already running Wi-Fi firmware when you installed the module, shut the box down normally and disconnect power for 10 seconds before the first start. Some USB ports supply power through a warm reboot. This was needed once during driver recovery on the test box.
 
 ## Verify the result
 
-Run the following after Android has started. Reconnect network ADB if necessary.
+Run the following after Android has started, setting `TV` to the serial from `adb devices -l`. Reconnect network ADB if necessary.
 
 ```sh
 adb -s "$TV" shell 'dmesg | grep -F "reserved 045e:02e6 before Android coldboot"'

@@ -3,26 +3,68 @@
 set -eu
 
 usage() {
-    echo "Usage: android/install.sh ADB_SERIAL FIRMWARE_FILE [XOW_BINARY]"
-    echo "The default binary is android/out/xow. The target needs a root ADB shell and KernelSU."
+    echo "Usage: sh android/install.sh [--reboot] [ADB_SERIAL [FIRMWARE_FILE [XOW_BINARY]]]"
+    echo "With one ADB device connected, omit ADB_SERIAL. The target needs root ADB and KernelSU."
+    echo "Missing default firmware is fetched from Microsoft and cached in android/out/xow_dongle.bin."
+    echo "The default binary is android/out/xow. Use --reboot to reboot after installation."
 }
 die() { echo "$*" >&2; exit 1; }
-case "${1:-}" in -h|--help) usage; exit 0 ;; esac
-[ "$#" -ge 2 ] && [ "$#" -le 3 ] || { usage >&2; exit 2; }
-serial=$1
-[ -n "$serial" ] || die "An ADB serial is required."
+reboot=no
+case "${1:-}" in
+    -h|--help) usage; exit 0 ;;
+    --reboot) reboot=yes; shift ;;
+esac
+[ "$#" -le 3 ] || { usage >&2; exit 2; }
+case "${1:-}" in -*) usage >&2; exit 2 ;; esac
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-firmware=$2
+firmware=${2-"$here/out/xow_dongle.bin"}
 xow=${3:-"$here/out/xow"}
 expected=48084d9fa53b9bb04358f3bb127b7495dc8f7bb0b3ca1437bd24ef2b6eabdf66
-[ -s "$xow" ] || die "Missing binary: build xow with android/build.sh first."
-[ -s "$firmware" ] || die "Missing firmware file: $firmware"
+[ -s "$xow" ] || die "Missing xow binary: $xow"
 command -v adb >/dev/null || die "Install Android SDK Platform-Tools and put adb on PATH."
+if [ "$#" -eq 0 ]; then
+    serial=$(adb get-serialno) || die "Connect one authorized TV or pass an ADB serial from 'adb devices -l'."
+    case "$serial" in ''|unknown) die "Cannot select a TV. Pass an ADB serial from 'adb devices -l'." ;; esac
+else
+    serial=$1
+    [ -n "$serial" ] || die "An ADB serial is required."
+fi
+
 hash_file() {
     if command -v sha256sum >/dev/null; then sha256sum < "$1"; else shasum -a 256 < "$1"; fi
 }
-digest=$(hash_file "$firmware")
-[ "${digest%% *}" = "$expected" ] || die "Firmware SHA-256 differs from the Microsoft image used by xow."
+check_firmware() {
+    digest=$(hash_file "$1")
+    [ "${digest%% *}" = "$expected" ] || die "Firmware SHA-256 differs from the Microsoft image used by xow: $1"
+}
+download_firmware() (
+    url='https://catalog.s.download.windowsupdate.com/c/msdownload/update/driver/drvs/2017/07/1cd6a87c-623f-4407-a52d-c31be49e925c_e19f60808bdcbfbd3c3df6be3e71ffc52e43261e.cab'
+    command -v curl >/dev/null || die "Install curl to download the Microsoft receiver firmware."
+    if command -v bsdtar >/dev/null; then extractor=bsdtar
+    elif command -v cabextract >/dev/null; then extractor=cabextract
+    else die "Install bsdtar (libarchive tools) or cabextract to extract the Microsoft receiver firmware."
+    fi
+    # Keep temporary files on the same filesystem so only verified, complete firmware becomes visible.
+    mkdir -p "$here/out"
+    work=$(mktemp -d "$here/out/.xow-firmware.XXXXXX")
+    trap 'rm -rf "$work"' EXIT
+    trap 'exit 1' HUP INT TERM
+    echo "Downloading Xbox receiver firmware from Microsoft..."
+    curl --disable --proto '=https' --proto-redir '=https' --fail --location --silent --show-error \
+        --retry 2 --connect-timeout 15 --max-time 120 --output "$work/driver.cab" "$url"
+    case "$extractor" in
+        bsdtar) bsdtar -xOf "$work/driver.cab" FW_ACC_00U.bin > "$work/firmware" ;;
+        cabextract) cabextract -p -F FW_ACC_00U.bin "$work/driver.cab" > "$work/firmware" ;;
+    esac
+    check_firmware "$work/firmware"
+    mv -f "$work/firmware" "$firmware"
+)
+
+if [ "$#" -lt 2 ] && [ ! -e "$firmware" ] && [ ! -L "$firmware" ]; then
+    download_firmware
+fi
+[ -f "$firmware" ] || die "Missing firmware file: $firmware"
+check_firmware "$firmware"
 digest=$(hash_file "$xow")
 binary_sha=${digest%% *}
 target() { adb -s "$serial" "$@"; }
@@ -138,3 +180,11 @@ if [ -d "$pending" ]; then touch "$module/update"; fi
 sync
 echo "xow and its early boot hook are installed. Reboot to activate the module."
 DEVICE
+
+if [ "$reboot" = yes ]; then
+    # A cleanup via EXIT would lose its ADB connection after reboot.
+    target shell -T rm -r "$stage"
+    trap - EXIT
+    echo "Rebooting $serial to activate xow."
+    target reboot
+fi
