@@ -1,3 +1,19 @@
+# Xbox Wireless Adapter on Android TV
+
+This update to xow lets a paired Xbox One controller reconnect after reboot with the Microsoft USB receiver (`045e:02e6`) left in the Android TV box.
+
+**What went wrong.** During boot, the kernel matched the receiver to the `mt76x2u` Wi-Fi driver. The adapter appeared as `wlan1` and had already loaded Wi-Fi firmware by the time xow started. An earlier startup script could also disconnect a working controller by unbinding its USB interface every five seconds.
+
+**How the fix works.** A BlissOS boot script filters the one `modules.alias` entry that matches this receiver before Android discovers devices. Other Wi-Fi adapters keep their driver entries. On Android, xow checks the active USB configuration and uses libusb to claim interface 0. A KernelSU service starts one instance of xow and waits for it to exit before trying again, so it leaves an active connection alone.
+
+**Tested on hardware.** Lenovo ThinkCentre M710q (Intel x86_64), Android TV 14 with a BlissOS-style boot layout, kernel `6.18.18-zenith+`, KernelSU, and an Xbox One Wireless Controller (product `02d1`). After a normal reboot, Android registered the paired controller about 14 seconds into startup. With the receiver in the same USB port, `adb shell getevent` recorded button presses and releases, stick movement and trigger input.
+
+**Installing or updating.** The guides cover the Android NDK build, Microsoft firmware, ADB installation and verification. After updating the TV's kernel, rerun the installer to regenerate the driver table for that kernel, then reboot. [English guide](android/README.md) · [Инструкция на русском](android/README.ru.md)
+
+## Original xow project for Linux
+
+This fork is based on [medusalix/xow at `d335d60`](https://github.com/medusalix/xow/tree/d335d6024f8380f52767a7de67727d9b2f867871). The original project's badges, screenshots and Linux installation guide follow.
+
 <p align="center">
     <img src="assets/logo.png" alt="Logo">
 </p>
@@ -17,14 +33,6 @@
 <p align="center">
   <img src="assets/screenshot.png" alt="Screenshot">
 </p>
-
-# Xbox Wireless Adapter on Android TV
-
-This fork runs xow on a rooted Intel Android TV box using the Microsoft USB receiver `045e:02e6`. On a Lenovo ThinkCentre M710q running Android TV 14, an already paired Xbox One controller reconnected after a reboot with the receiver left plugged in. Android registered the controller about 14 seconds into that boot, and the sticks, trigger and button events reached the input subsystem.
-
-**[Build and install on Android TV](android/README.md)** · **[Инструкция на русском](android/README.ru.md)**
-
-The Android changes are based on medusalix/xow commit `d335d60`. The original Linux installation guide follows.
 
 ## Upstream maintenance status
 
