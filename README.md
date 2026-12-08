@@ -1,15 +1,14 @@
 # Xbox Wireless Adapter on Android TV
 
-**[Download the prebuilt xow driver and ADB installer (v1.0.0)](https://github.com/jazzymiles/xow/releases/download/v1.0.0/xow-android-tv-x86_64-v1.0.0.tar.gz)** · [Release notes](https://github.com/jazzymiles/xow/releases/tag/v1.0.0)
+**[Download the prebuilt xow driver and ADB installer (v1.0.1)](https://github.com/jazzymiles/xow/releases/download/v1.0.1/xow-android-tv-x86_64-v1.0.1.tar.gz)** · [Release notes](https://github.com/jazzymiles/xow/releases/tag/v1.0.1)
 
-The archive is ready to install on a rooted Android TV x86_64 box with KernelSU and a supported BlissOS boot layout. On macOS or Linux, extract the archive and open a terminal in the extracted folder. Save the Microsoft receiver firmware as `android/out/xow_dongle.bin`. [Firmware download and extraction](android/README.md#get-the-receiver-firmware)
-
-Set `TV` to your device’s serial from `adb devices -l`. The command installs the driver over root ADB and reboots the TV on success.
+Extract the archive on macOS or Linux. Connect your rooted Android TV x86_64 box over ADB, open a terminal in the extracted folder and run this one command. The target needs KernelSU and a supported BlissOS boot layout.
 
 ```sh
-TV='YOUR_ADB_SERIAL'
-sh android/install.sh "$TV" android/out/xow_dongle.bin && adb -s "$TV" reboot
+sh android/install.sh --reboot
 ```
+
+The installer uses the firmware in `android/out/xow_dongle.bin` if present. Otherwise it downloads the receiver firmware from Microsoft, extracts it and checks its SHA-256. It installs xow over ADB and reboots the selected TV on success. For the first download, the computer needs `curl` and either `bsdtar` or `cabextract`. With multiple ADB devices, append the TV’s serial from `adb devices -l`. [English guide](android/README.md#install-on-the-tv) · [Инструкция на русском](android/README.ru.md)
 
 ## How the Android TV fix works
 
